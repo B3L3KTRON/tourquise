@@ -34,6 +34,8 @@ public:
             if (wasRunning)
                 reset();
             wasRunning = false;
+            blockStartSteps = linearSteps;
+            stepsPerSampleNow = 0.0;
             return;
         }
 
@@ -45,6 +47,9 @@ public:
         }
 
         const double stepLen = samplesPerStep (s.bpm);
+        blockStartSteps = linearSteps;
+        stepsPerSampleNow = 1.0 / stepLen;
+        linearSteps += (double) numSamples * stepsPerSampleNow;
 
         double pos = 0.0;
         while (pos + samplesToNextStep < (double) numSamples)
@@ -63,6 +68,13 @@ public:
         samplePosition += numSamples;
     }
 
+    /** Un-swung position in 1/16 steps at the start of the current block and
+        its rate. Loops lock to this clock so they never drift; shuffle only
+        affects the step sequencers. stepsPerSample is 0 while stopped. */
+    double getBlockStartSteps() const noexcept { return blockStartSteps; }
+    double getStepsPerSample() const noexcept  { return stepsPerSampleNow; }
+    bool isRunning() const noexcept            { return wasRunning; }
+
     double samplesPerStep (double bpm) const { return sampleRate * 60.0 / juce::jmax (1.0, bpm) / 4.0; }
 
     /** Current 1/16 step inside the bar, for the UI (-1 when stopped). */
@@ -77,6 +89,7 @@ private:
     juce::int64 stepCounter = 0;
     juce::int64 samplePosition = 0;
     bool wasRunning = false;
+    double linearSteps = 0.0, blockStartSteps = 0.0, stepsPerSampleNow = 0.0;
 
     std::atomic<int> currentStep { -1 };
     std::atomic<bool> wasRunningUi { false };

@@ -13,6 +13,8 @@ void Transport::reset()
     samplesToNextStep = 0.0;
     stepCounter = 0;
     samplePosition = 0;
+    linearSteps = 0.0;
+    blockStartSteps = 0.0;
     currentStep.store (-1);
 }
 

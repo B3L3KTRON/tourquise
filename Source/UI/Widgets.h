@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include "TorquiseLookAndFeel.h"
+#include "../Engine/Sample.h"
 
 namespace torquise
 {
@@ -68,22 +69,24 @@ private:
 class IconToggle final : public juce::Button
 {
 public:
-    enum class Icon { zeroOne, up, down, hpf, solo, led, play, left, right, rec };
+    enum class Icon { zeroOne, up, down, hpf, solo, led, play, left, right, rec, letter };
 
     IconToggle (Icon, juce::String tooltip = {});
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
 
     /** Bind to a bool parameter (toggle) — leave unbound for momentary use. */
     void attach (APVTS&, const juce::String& paramId);
+    void setGlyph (const juce::String& g) { glyph = g; repaint(); }
 
 private:
     Icon icon;
+    juce::String glyph;
     std::unique_ptr<APVTS::ButtonAttachment> attachment;
 };
 
 /** Row of text buttons acting as radio group for a choice parameter
     (All, 1/2 … Random), or as plain momentary buttons. */
-class SegmentButtons final : public juce::Component, private APVTS::Listener
+class SegmentButtons final : public juce::Component, public juce::SettableTooltipClient, private APVTS::Listener
 {
 public:
     SegmentButtons (juce::StringArray labels, int segmentWidth = 39);
@@ -131,27 +134,42 @@ private:
     int holdFrames = 0;
 };
 
-/** Wave display. In milestone 1 it shows the empty state and drop hint;
-    milestone 2 connects it to the sample engine. */
-class WaveformView final : public juce::Component, public juce::FileDragAndDropTarget
+/** Wave display: sample overview, play region, playhead, record state.
+    All data comes through callbacks, polled at 30 Hz. */
+class WaveformView final : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
-    WaveformView() = default;
-    void setFileName (const juce::String& n) { fileName = n; repaint(); }
-    void setPlayhead (float normalised) { playhead = normalised; repaint(); }
-    void setRegion (float start, float end) { regionStart = start; regionEnd = end; repaint(); }
+    struct Source
+    {
+        std::function<const Sample*()> sample;
+        std::function<float()> playhead;                  // 0..1, < 0 = none
+        std::function<int()> recState;                    // LoopTrack::RecState
+        std::function<float()> recProgress;               // 0..1
+        std::function<juce::Range<float>()> region;       // normalised play region
+        std::function<juce::Array<float>()> markers;      // normalised slice markers
+    };
+
+    WaveformView();
+    void setSource (Source s) { source = std::move (s); }
     void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
 
     bool isInterestedInFileDrag (const juce::StringArray&) override { return true; }
     void filesDropped (const juce::StringArray& files, int, int) override;
     void fileDragEnter (const juce::StringArray&, int, int) override { dragOver = true; repaint(); }
     void fileDragExit (const juce::StringArray&) override { dragOver = false; repaint(); }
+
     std::function<void (const juce::File&)> onFileDropped;
+    std::function<void (float)> onPositionClicked;      // normalised x
 
 private:
-    juce::String fileName;
-    float playhead = -1.0f, regionStart = 0.0f, regionEnd = 1.0f;
+    void timerCallback() override;
+    Source source;
     bool dragOver = false;
+    const Sample* lastSample = nullptr;
+    float lastPlayhead = -2.0f;
+    int lastRec = -1;
+    int frame = 0;
 };
 
 } // namespace torquise

@@ -47,7 +47,9 @@ MainView::MainView (TorquiseProcessor& p)
     put (std::make_unique<RcyModule> (p), 7, 28, 774, 269);
     for (int i = 0; i < 4; ++i)
         put (std::make_unique<LopModule> (p, i + 1), 7, 303 + i * 80, 774, 79);
-    put (std::make_unique<EtrModule> (p), 784, 30, 229, 219);
+    auto etrModule = std::make_unique<EtrModule> (p);
+    auto* etrPtr = etrModule.get();
+    put (std::move (etrModule), 784, 30, 229, 219);
     put (makeBpf (p), 785, 281, 64, 59);
     put (makeRtg (p), 863, 265, 145, 79);
     put (makeWid (p), 785, 361, 64, 59);
@@ -58,6 +60,13 @@ MainView::MainView (TorquiseProcessor& p)
     put (makeEfx (p, 1), 35, 625, 229, 79);
     put (makeXfd (p), 289, 639, 174, 49);
     put (makeEfx (p, 2), 488, 625, 229, 79);
+
+    // ETR voice editor overlay (the original's separate ETR window)
+    etrEditor = std::make_unique<EtrEditor> (p);
+    addChildComponent (*etrEditor);
+    etrEditor->setBounds (0, 381, 779, 319);
+    etrEditor->onClose = [this] { etrEditor->setVisible (false); };
+    etrPtr->onEditVoices = [this] { etrEditor->setVisible (! etrEditor->isVisible()); etrEditor->toFront (false); };
 
     // fine scanline texture, as in the original background, but subtle
     texture = juce::Image (juce::Image::ARGB, 4, 4, true);

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(TORQUISE VERSION 0.1.0 LANGUAGES C CXX)
+project(TORQUISE VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -61,11 +61,17 @@ target_sources(Torquise PRIVATE
     Source/Core/Parameters.cpp
     Source/Core/Transport.cpp
     Source/Core/PatternStore.cpp
+    Source/Engine/LoopTrack.cpp
+    Source/Engine/SampleLibrary.cpp
+    Source/Engine/SliceDetector.cpp
+    Source/Engine/RcySlicer.cpp
+    Source/Engine/DrumMachine.cpp
     Source/UI/TorquiseLookAndFeel.cpp
     Source/UI/Widgets.cpp
     Source/UI/MainView.cpp
     Source/UI/Modules/SourceModules.cpp
-    Source/UI/Modules/MasterModules.cpp)
+    Source/UI/Modules/MasterModules.cpp
+    Source/UI/Modules/SequencerModules.cpp)
 
 
 target_include_directories(Torquise PRIVATE Source)
@@ -89,3 +95,22 @@ target_link_libraries(Torquise
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
+# Offline engine tests: cmake -DTORQUISE_BUILD_TESTS=ON, then run TorquiseTests
+# ---------------------------------------------------------------------------
+option(TORQUISE_BUILD_TESTS "Build the offline engine tests" OFF)
+if(TORQUISE_BUILD_TESTS)
+    juce_add_console_app(TorquiseTests PRODUCT_NAME "TorquiseTests")
+    get_target_property(TORQUISE_SOURCES Torquise SOURCES)
+    list(FILTER TORQUISE_SOURCES INCLUDE REGEX "^Source/")
+    target_sources(TorquiseTests PRIVATE Tests/EngineTests.cpp ${TORQUISE_SOURCES})
+    target_include_directories(TorquiseTests PRIVATE Source)
+    target_compile_definitions(TorquiseTests PRIVATE
+        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+        JucePlugin_VersionString="${PROJECT_VERSION}")
+    target_link_libraries(TorquiseTests PRIVATE
+        TorquiseData juce::juce_audio_utils juce::juce_audio_formats juce::juce_dsp
+        juce::juce_recommended_config_flags)
+    juce_generate_juce_header(TorquiseTests)
+endif()

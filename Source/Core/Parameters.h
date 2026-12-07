@@ -35,7 +35,52 @@ juce::StringArray lopKnobLabels (int mode);
 juce::StringArray lopKnobIds (int lopIndex, int mode);
 
 inline const juce::StringArray& blockNames()   { static const juce::StringArray n { "All", "1/2", "1/4", "1/8", "1/16", "Random" }; return n; }
+inline const juce::StringArray& followNames()  { static const juce::StringArray n { "Off", "Next", "Prev", "First", "Random", "Other" }; return n; }
 inline const juce::StringArray& barChoices()   { static const juce::StringArray n { "1", "2", "4", "8", "16", "32", "64" }; return n; }
+
+/** ETR sequencer rows in display order (PC, OH, CH, HT, LT, SD, BD, AC). */
+inline juce::String etrRowName (int row)
+{
+    static const char* n[] = { "PC", "OH", "CH", "HT", "LT", "SD", "BD", "AC" };
+    return n[juce::jlimit (0, 7, row)];
+}
+
+/** Parameter prefix of the synth voice a row plays (LT/HT share "tt",
+    CH/OH share "hh"). */
+inline juce::String etrVoicePrefix (int row)
+{
+    static const char* p[] = { "etr_pc", "etr_hh", "etr_hh", "etr_tt", "etr_tt", "etr_sd", "etr_bd", "" };
+    return p[juce::jlimit (0, 7, row)];
+}
+
+/** Lockable parameter IDs of a row: [0] volume, [1..6] p1..p6 ("" = none). */
+inline juce::StringArray etrLockIds (int row)
+{
+    const auto pre = etrVoicePrefix (row);
+    if (pre.isEmpty()) return {};
+    const int n = pre == "etr_pc" ? 6 : (pre == "etr_sd" ? 3 : 4);
+    juce::StringArray ids { pre + "_volume" };
+    for (int k = 1; k <= 6; ++k)
+        ids.add (k <= n ? pre + "_p" + juce::String (k) : juce::String());
+    return ids;
+}
+
+/** Knob labels of a synth voice (volume first), matching the original ETR window. */
+inline juce::StringArray etrVoiceLabels (const juce::String& prefix)
+{
+    if (prefix == "etr_bd") return { "Volume", "Tune", "Color", "Env", "Decay" };
+    if (prefix == "etr_sd") return { "Volume", "Tune", "Color", "Decay" };
+    if (prefix == "etr_tt") return { "Volume", "L Tune", "H Tune", "Decay", "Pan" };
+    if (prefix == "etr_hh") return { "Volume", "Tune", "C Dcy", "O Dcy", "Pan" };
+    return { "Volume", "Tune", "Color", "Env", "Attack", "Decay", "Pan" };
+}
+
+/** RCY parameters that can be locked per step (order = PatternStore lock index). */
+inline const juce::StringArray& rcyLockIds()
+{
+    static const juce::StringArray n { "rcy1_tune", "rcy1_glide", "rcy1_attack", "rcy1_decay", "rcy1_filter_f", "rcy1_filter_q" };
+    return n;
+}
 
 juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 

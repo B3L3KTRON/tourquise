@@ -125,16 +125,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     choice (l, "rcy1_bars", barChoices(), 1, "RCY Bars");
     toggle (l, "rcy1_random_halfrange", false, "RCY Half range");
     toggle (l, "rcy1_random_octave", false, "RCY Only octaves");
+    choice (l, "rcy1_slicemode", { "Grid 16", "Auto" }, 1, "RCY Slice Mode");
+    knob   (l, "rcy1_sens", 64.0f, "RCY Slice Sensitivity");
 
     // --- LOP1–4 loop tracks -------------------------------------------------
     for (int i = 1; i <= 4; ++i)
     {
         const auto p = "lop" + juce::String (i);
         channelStrip (l, p, 100.0f);
-        juce::StringArray modes { "Normal", "Grain", "Drill" };
-        if (i == 1)
-            modes.add ("Ext In");
-        choice (l, p + "_mode", modes, 0, p.toUpperCase() + " Mode");
+        choice (l, p + "_mode", { "Normal", "Grain", "Drill", "Ext In" }, 0, p.toUpperCase() + " Mode");
         toggle (l, p + "_reverse", false);
         knob   (l, p + "_tune", 64.0f);
         knob   (l, p + "_window", 64.0f, p.toUpperCase() + " Size");
@@ -145,7 +144,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         toggle (l, p + "_grid", false, p.toUpperCase() + " Grid");
         choice (l, p + "_bars", barChoices(), 2, p.toUpperCase() + " Bars");
         toggle (l, p + "_mono", false);
+
+        // TORQUISE extensions (milestone 2)
+        choice (l, p + "_sync", { "Pitch", "Stretch" }, 0, p.toUpperCase() + " Sync");
+        toggle (l, p + "_rec", false, p.toUpperCase() + " Record");
+        toggle (l, p + "_dub", false, p.toUpperCase() + " Overdub");
+        choice (l, p + "_recsrc", { "Input", "Mix", "Bus2" }, 0, p.toUpperCase() + " Rec Source");
+        knob   (l, p + "_dubfb", 115.0f, p.toUpperCase() + " Overdub Feedback");
+        toggle (l, p + "_freeze", false, p.toUpperCase() + " Freeze");
+        choice (l, p + "_follow", followNames(), 0, p.toUpperCase() + " Follow Action");
+        choice (l, p + "_follow_count", { "1", "2", "4", "8", "16" }, 2, p.toUpperCase() + " Follow After");
     }
+    range (l, "rec_offset_ms", -50.0f, 50.0f, 0.0f, "Rec Latency Offset ms", 0.1f);
 
     // --- ETR drum machine ----------------------------------------------------
     channelStrip (l, "etr", 127.0f);
@@ -163,6 +173,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     knob (l, "etr_pc_volume", 127.0f);
     for (int k = 1; k <= 6; ++k)
         knob (l, "etr_pc_p" + juce::String (k), 64.0f);
+
+    // TORQUISE extensions (milestone 3): sample mode + MIDI note per row
+    const int gmNotes[] = { 39, 46, 42, 50, 45, 38, 36 };   // PC=clap, OH, CH, HT, LT, SD, BD (GM)
+    for (int r = 0; r < 7; ++r)
+    {
+        const auto row = etrRowName (r).toLowerCase();
+        toggle (l, "etr_" + row + "_smp", false, "ETR " + etrRowName (r) + " Sample");
+        range  (l, "etr_" + row + "_note", 0.0f, 127.0f, (float) gmNotes[r], "ETR " + etrRowName (r) + " MIDI Note", 1.0f);
+    }
+    toggle (l, "etr_midi_on", false, "ETR MIDI Out");
+    range  (l, "etr_midi_ch", 1.0f, 16.0f, 10.0f, "ETR MIDI Channel", 1.0f);
+    toggle (l, "master_fill", false, "Fill");
 
     // --- Send effects --------------------------------------------------------
     for (int i = 1; i <= 2; ++i)

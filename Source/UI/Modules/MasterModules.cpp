@@ -112,8 +112,8 @@ std::unique_ptr<juce::Component> makeOut (TorquiseProcessor& p)
     b->caption ("Warm", 86, 44, 30);
 
     b->knob (s, "out_bus2_volume", "Volume", 117, 0);
-    b->add<LevelMeter> (158, 0, 12, 58, [] { return 0.0f; });
-    b->add<LevelMeter> (172, 0, 12, 58, [] { return 0.0f; });
+    b->add<LevelMeter> (158, 0, 12, 58, [proc] { return proc->getBus2Level (0); });
+    b->add<LevelMeter> (172, 0, 12, 58, [proc] { return proc->getBus2Level (1); });
     return b;
 }
 
@@ -243,7 +243,8 @@ std::unique_ptr<juce::Component> makeHeader (TorquiseProcessor& p)
             caption ("Autofade Time", 560, 7, 82, juce::Justification::centredRight);
             add<DragNumber> (644, 6, 28, 14, s, "autofade_time", 0, true);
             caption ("REC Status", 680, 7, 56, juce::Justification::centredRight);
-            add<IconToggle> (738, 5, 17, 17, IconToggle::Icon::led, "REC");
+            recLed = &add<IconToggle> (738, 5, 17, 17, IconToggle::Icon::led, "Eine Spur nimmt auf");
+            recLed->setInterceptsMouseClicks (false, false);
             caption ("LiveREC Status", 760, 7, 78, juce::Justification::centredRight);
             add<IconToggle> (840, 5, 17, 17, IconToggle::Icon::led, "LiveREC");
             caption ("CPU Status", 862, 7, 60, juce::Justification::centredRight);
@@ -252,6 +253,12 @@ std::unique_ptr<juce::Component> makeHeader (TorquiseProcessor& p)
 
         void timerCallback() override
         {
+            recLed->setToggleState (proc.isAnyTrackRecording(), juce::dontSendNotification);
+            const auto t = proc.getLockTarget();
+            juce::String lockText;
+            if (t.part == 1) lockText = "P-LOCK  RCY  Step " + juce::String (t.step + 1) + TQ ("  –  Regler drehen · Esc beendet");
+            if (t.part == 2) lockText = "P-LOCK  ETR " + etrRowName (t.row) + "  Step " + juce::String (t.step + 1) + TQ ("  –  Regler drehen · Esc beendet");
+            if (lockText != lockBanner) { lockBanner = lockText; repaint (190, 0, 370, 26); }
             const float load = proc.getCpuLoad();
             if (std::abs (load - cpu) > 0.002f) { cpu = load; repaint (920, 0, 94, 26); }
         }
@@ -268,6 +275,17 @@ std::unique_ptr<juce::Component> makeHeader (TorquiseProcessor& p)
             g.setColour (accent.withAlpha (0.6f));
             g.setFont (font (10.0f));
             g.drawText ("version " JucePlugin_VersionString, 106, 6, 80, 14, juce::Justification::centredLeft);
+            if (lockBanner.isNotEmpty())
+            {
+                const auto area = juce::Rectangle<float> (192.0f, 5.0f, 366.0f, 16.0f);
+                g.setColour (record.withAlpha (0.25f));
+                g.fillRoundedRectangle (area, 3.0f);
+                g.setColour (record);
+                g.drawRoundedRectangle (area, 3.0f, 1.0f);
+                g.setColour (hot);
+                g.setFont (font (10.0f, true));
+                g.drawText (lockBanner, area.toNearestInt(), juce::Justification::centred);
+            }
 
             // CPU bar + number
             const auto bar = juce::Rectangle<float> (925.0f, 6.0f, 60.0f, 14.0f);
@@ -282,6 +300,8 @@ std::unique_ptr<juce::Component> makeHeader (TorquiseProcessor& p)
 
         TorquiseProcessor& proc;
         std::unique_ptr<juce::Drawable> logo;
+        IconToggle* recLed = nullptr;
+        juce::String lockBanner;
         float cpu = -1.0f;
     };
     return std::make_unique<Header> (p);

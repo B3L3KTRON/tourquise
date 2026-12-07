@@ -111,6 +111,18 @@ void IconToggle::paintButton (juce::Graphics& g, bool highlighted, bool down)
         return;
     }
 
+    if (icon == Icon::rec && getHeight() < 20)
+    {
+        g.setColour (on ? record.withAlpha (0.25f) : well);
+        g.fillRoundedRectangle (r, 1.5f);
+        g.setColour (on ? record : (highlighted ? mid : teal));
+        g.drawRoundedRectangle (r, 1.5f, 1.0f);
+        const auto c = r.getCentre();
+        g.setColour (on ? record : record.withAlpha (0.55f));
+        g.fillEllipse (c.x - 3.5f, c.y - 3.5f, 7.0f, 7.0f);
+        return;
+    }
+
     if (icon == Icon::play || icon == Icon::rec)
     {
         g.setColour (on ? accent.withAlpha (0.18f) : well);
@@ -151,6 +163,10 @@ void IconToggle::paintButton (juce::Graphics& g, bool highlighted, bool down)
         case Icon::solo:
             g.setFont (font (10.0f, true));
             g.drawText ("S", getLocalBounds(), juce::Justification::centred);
+            break;
+        case Icon::letter:
+            g.setFont (font (10.0f, true));
+            g.drawText (glyph, getLocalBounds(), juce::Justification::centred);
             break;
         case Icon::up:    p.addTriangle (c.x - 3.5f, c.y + 2.0f, c.x + 3.5f, c.y + 2.0f, c.x, c.y - 3.0f); g.fillPath (p); break;
         case Icon::down:  p.addTriangle (c.x - 3.5f, c.y - 2.0f, c.x + 3.5f, c.y - 2.0f, c.x, c.y + 3.0f); g.fillPath (p); break;
@@ -285,6 +301,24 @@ void LevelMeter::paint (juce::Graphics& g)
 }
 
 // ---------------------------------------------------------------------------
+WaveformView::WaveformView() { startTimerHz (30); }
+
+void WaveformView::timerCallback()
+{
+    const auto* s = source.sample ? source.sample() : nullptr;
+    const float ph = source.playhead ? source.playhead() : -1.0f;
+    const int rec = source.recState ? source.recState() : 0;
+    ++frame;
+    // Repaint while something moves; otherwise only on change.
+    if (s != lastSample || std::abs (ph - lastPlayhead) > 0.0005f || rec != lastRec || rec != 0 || frame % 15 == 0)
+    {
+        lastSample = s;
+        lastPlayhead = ph;
+        lastRec = rec;
+        repaint();
+    }
+}
+
 void WaveformView::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
@@ -292,35 +326,97 @@ void WaveformView::paint (juce::Graphics& g)
     g.setGradientFill (bg);
     g.fillRect (r);
 
-    // Bar/beat grid
-    g.setColour (teal.withAlpha (0.35f));
+    // beat grid (16 divisions)
+    g.setColour (teal.withAlpha (0.3f));
     for (int i = 1; i < 16; ++i)
     {
         const float x = r.getWidth() * (float) i / 16.0f;
         g.fillRect (x, 0.0f, 1.0f, i % 4 == 0 ? r.getHeight() : 4.0f);
     }
-    g.setColour (accent.withAlpha (0.35f));
-    g.fillRect (0.0f, r.getCentreY(), r.getWidth(), 1.0f);
 
-    if (regionStart > 0.0f || regionEnd < 1.0f)
+    const auto* s = source.sample ? source.sample() : nullptr;
+    const auto region = source.region ? source.region() : juce::Range<float> (0.0f, 1.0f);
+    const int rec = source.recState ? source.recState() : 0;
+
+    if (s != nullptr && ! s->overviewMax.empty())
     {
-        g.setColour (accent.withAlpha (0.12f));
-        g.fillRect (r.getWidth() * regionStart, 0.0f, r.getWidth() * (regionEnd - regionStart), r.getHeight());
+        const int pts = (int) s->overviewMax.size();
+        const float mid = r.getCentreY(), half = r.getHeight() * 0.48f;
+        juce::Path wave;
+        for (int x = 0; x < (int) r.getWidth(); ++x)
+        {
+            const int k = juce::jlimit (0, pts - 1, x * pts / juce::jmax (1, (int) r.getWidth()));
+            const float hi = mid - juce::jlimit (-1.0f, 1.0f, s->overviewMax[(size_t) k]) * half;
+            const float lo = mid - juce::jlimit (-1.0f, 1.0f, s->overviewMin[(size_t) k]) * half;
+            wave.addRectangle ((float) x, hi, 1.0f, juce::jmax (1.0f, lo - hi));
+        }
+        // outside the play region dimmed, inside bright
+        g.setColour (accent.withAlpha (0.35f));
+        g.fillPath (wave);
+        g.saveState();
+        g.reduceClipRegion (juce::Rectangle<float> (region.getStart() * r.getWidth(), 0.0f,
+                                                    region.getLength() * r.getWidth(), r.getHeight()).toNearestInt());
+        g.setColour (accent);
+        g.fillPath (wave);
+        g.restoreState();
+        if (region.getLength() < 0.999f)
+        {
+            g.setColour (hot.withAlpha (0.10f));
+            g.fillRect (region.getStart() * r.getWidth(), 0.0f, region.getLength() * r.getWidth(), r.getHeight());
+        }
+    }
+    else
+    {
+        g.setColour (accent.withAlpha (0.35f));
+        g.fillRect (0.0f, r.getCentreY(), r.getWidth(), 1.0f);
+        if (rec == 0)
+        {
+            g.setColour (accent.withAlpha (dragOver ? 0.9f : 0.45f));
+            g.setFont (font (11.0f));
+            g.drawText (dragOver ? "Loslassen zum Laden" : "Audiodatei hierher ziehen oder Rec",
+                        getLocalBounds(), juce::Justification::centred);
+        }
     }
 
-    if (fileName.isEmpty())
+    // slice markers (RCY)
+    if (s != nullptr && source.markers)
     {
-        g.setColour (accent.withAlpha (dragOver ? 0.9f : 0.45f));
-        g.setFont (font (11.0f));
-        g.drawText (dragOver ? "Loslassen zum Laden" : "Audiodatei hierher ziehen", getLocalBounds(), juce::Justification::centred);
+        const auto marks = source.markers();
+        g.setColour (hot.withAlpha (0.55f));
+        for (int k = 0; k < marks.size(); ++k)
+        {
+            const float x = marks[k] * r.getWidth();
+            g.fillRect (x, 0.0f, 1.0f, r.getHeight());
+            g.setFont (font (8.5f));
+            g.drawText (juce::String (k + 1), (int) x + 2, 0, 16, 9, juce::Justification::centredLeft);
+        }
     }
 
-    if (playhead >= 0.0f)
+    // recording state
+    if (rec != 0)
     {
-        juce::Path ph;
-        ph.startNewSubPath (r.getWidth() * playhead, 0.0f);
-        ph.lineTo (r.getWidth() * playhead, r.getHeight());
-        strokeWithGlow (g, ph, hot, 1.0f, 0.8f);
+        const bool armed = rec == 1 || rec == 3;
+        const float pulse = 0.5f + 0.5f * std::sin ((float) frame * 0.4f);
+        g.setColour (record.withAlpha (armed ? 0.10f + 0.12f * pulse : 0.16f));
+        g.fillRect (r);
+        if (rec == 2 && source.recProgress)
+        {
+            g.setColour (record.withAlpha (0.55f));
+            g.fillRect (0.0f, r.getBottom() - 3.0f, r.getWidth() * source.recProgress(), 3.0f);
+        }
+        g.setColour (record);
+        g.setFont (font (10.0f, true));
+        const juce::String label = rec == 1 ? TQ ("REC ARMED – startet auf der Eins") : rec == 2 ? "RECORDING" : rec == 3 ? "OVERDUB ARMED" : "OVERDUB";
+        g.drawText (label, getLocalBounds().reduced (4, 2), juce::Justification::topRight);
+    }
+
+    const float ph = source.playhead ? source.playhead() : -1.0f;
+    if (ph >= 0.0f)
+    {
+        juce::Path p;
+        p.startNewSubPath (r.getWidth() * ph, 0.0f);
+        p.lineTo (r.getWidth() * ph, r.getHeight());
+        strokeWithGlow (g, p, hot, 1.0f, 0.8f);
     }
 
     if (dragOver)
@@ -330,15 +426,18 @@ void WaveformView::paint (juce::Graphics& g)
     }
 }
 
+void WaveformView::mouseDown (const juce::MouseEvent& e)
+{
+    if (onPositionClicked)
+        onPositionClicked (juce::jlimit (0.0f, 1.0f, (float) e.x / (float) juce::jmax (1, getWidth())));
+}
+
 void WaveformView::filesDropped (const juce::StringArray& files, int, int)
 {
     dragOver = false;
-    if (files.isEmpty())
-        return;
-    const juce::File f (files[0]);
-    setFileName (f.getFileName());
-    if (onFileDropped)
-        onFileDropped (f);
+    repaint();
+    if (! files.isEmpty() && onFileDropped)
+        onFileDropped (juce::File (files[0]));
 }
 
 } // namespace torquise

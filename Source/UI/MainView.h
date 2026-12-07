@@ -12,11 +12,13 @@ class MainView final : public juce::Component
 public:
     explicit MainView (TorquiseProcessor&);
     void paint (juce::Graphics&) override;
+    void showEtrEditor() { etrEditor->setVisible (true); etrEditor->toFront (false); }
 
     static constexpr int gridWidth = 1014, gridHeight = 700;
 
 private:
     std::vector<std::unique_ptr<juce::Component>> modules;
+    std::unique_ptr<EtrEditor> etrEditor;
     juce::Image texture;   // cached scanline texture
 };
 

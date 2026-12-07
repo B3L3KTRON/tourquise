@@ -18,10 +18,10 @@ Die vollständige, laufend gepflegte Spezifikation liegt als Dokument in Claude:
 ## Meilensteine
 
 1. **Fundament und Oberfläche** – Parameter, Takt, komplettes Layout *(fertig)*
-2. **Loop-Spuren LOP1–4** – Engines, Kanalzug, Sample-Browser, Time-Stretch
-3. **Slicer RCY und Drums ETR**
-4. **Effekte und Master**
-5. **Steuerung und Sync** – MIDI-Learn, UC-33-Profil, OSC, Ableton Link, MIDI-Clock, REC/LiveREC
+2. **Loop-Spuren LOP1–4** – Engines inkl. Ext In auf allen Spuren, Live-Aufnahme mit Overdub, Follow Actions, Freeze, Time-Stretch *(fertig)*
+3. **Slicer RCY und Drums ETR** *(fertig)* – Auto-Slicing, eigene Samples/Kits, P-Locks, Wahrscheinlichkeit, Ratchets, Euklid, MIDI-Out
+4. **Effekte und Master** – plus Beat-Repeat, Tape-Stop, DJ-Filter, Modulatoren
+5. **Steuerung und Sync** – MIDI-Learn, UC-33-Profil, OSC, Ableton Link, MIDI-Clock, Macros, Szenen-Morph, REC, Mehrspur-LiveREC
 6. **Bühnenreif** – Presets inkl. .pgm-Import, Undo, Szenen, Installer
 
 ## Farb-CI

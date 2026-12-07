@@ -2,6 +2,9 @@
 
 #include <JuceHeader.h>
 
+/** UTF-8 string literal → juce::String (needed for umlauts, “–”, “·”, “×” …). */
+#define TQ(literal) juce::String (juce::CharPointer_UTF8 (literal))
+
 namespace torquise
 {
 /** TORQUISE colour CI: cyan on black-petrol, derived from the original
