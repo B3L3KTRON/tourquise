@@ -1,0 +1,38 @@
+name: Build macOS
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (universal arm64 + x86_64)
+        run: cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build
+        run: cmake --build build --config Release --target Torquise_Standalone Torquise_AU Torquise_VST3 -- -quiet
+
+      - name: Ad-hoc sign
+        run: |
+          codesign --force --deep -s - "build/Torquise_artefacts/Release/Standalone/TORQUISE.app"
+
+      - name: Package
+        run: |
+          cd build/Torquise_artefacts/Release
+          ditto -c -k --keepParent Standalone/TORQUISE.app TORQUISE-macOS.zip
+          ditto -c -k --keepParent AU/TORQUISE.component TORQUISE-AU.zip
+          ditto -c -k --keepParent VST3/TORQUISE.vst3 TORQUISE-VST3.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TORQUISE-macOS
+          path: |
+            build/Torquise_artefacts/Release/TORQUISE-macOS.zip
+            build/Torquise_artefacts/Release/TORQUISE-AU.zip
+            build/Torquise_artefacts/Release/TORQUISE-VST3.zip
