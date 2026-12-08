@@ -6,9 +6,17 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A new push cancels older runs of the same branch that are still waiting.
+concurrency:
+  group: build-macos-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: macos-15
+    # Intel pool of macOS 15 (the arm64 pool is often congested). The build is
+    # still a universal binary (arm64 + x86_64) via CMAKE_OSX_ARCHITECTURES.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
