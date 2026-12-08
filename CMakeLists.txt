@@ -1,15 +1,17 @@
 cmake_minimum_required(VERSION 3.22)
 
+# Must be set BEFORE project(): otherwise CMake silently uses the build
+# machine's macOS version as the minimum (the app would not open on older Macs).
+set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
+# Universal binary (Apple Silicon + Intel) unless the caller overrides it.
+if(NOT CMAKE_OSX_ARCHITECTURES)
+    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
+endif()
+
 project(TORQUISE VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-# Universal binary (Apple Silicon + Intel) unless the caller overrides it.
-if(APPLE AND NOT CMAKE_OSX_ARCHITECTURES)
-    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "" FORCE)
-endif()
-set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
 
 # ---------------------------------------------------------------------------
 # JUCE: use a local checkout if TORQUISE_JUCE_PATH is given, else fetch it.
